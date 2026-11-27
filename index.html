@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catch the Target</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: linear-gradient(135deg, #141e30, #243b55);
+        color: white;
+        text-align: center;
+    }
+
+    h1 {
+        margin-top: 35px;
+        font-size: 38px;
+    }
+
+    .info {
+        display: flex;
+        justify-content: center;
+        gap: 35px;
+        font-size: 20px;
+        margin: 20px;
+    }
+
+    button {
+        background: #00d4ff;
+        border: none;
+        padding: 12px 25px;
+        border-radius: 10px;
+        font-size: 17px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+    button:hover {
+        background: #00aacc;
+    }
+
+    #game {
+        width: 90%;
+        max-width: 650px;
+        height: 400px;
+        margin: 25px auto;
+        background: #ffffff;
+        border-radius: 15px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    #target {
+        width: 50px;
+        height: 50px;
+        background: #ff4757;
+        border-radius: 50%;
+        position: absolute;
+        display: none;
+        cursor: pointer;
+        box-shadow: 0 0 15px #ff4757;
+    }
+
+    #message {
+        font-size: 20px;
+        margin: 15px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>🎯 Catch the Target!</h1>
+<p>Click the red circle as many times as you can!</p>
+
+<div class="info">
+    <div>Score: <span id="score">0</span></div>
+    <div>Time: <span id="time">30</span>s</div>
+</div>
+
+<button onclick="startGame()">Start Game</button>
+
+<div id="game">
+    <div id="target" onclick="hitTarget()"></div>
+</div>
+
+<div id="message">Press Start Game to play!</div>
+
+<script>
+    let score = 0;
+    let time = 30;
+    let timer;
+    let playing = false;
+
+    const target = document.getElementById("target");
+    const game = document.getElementById("game");
+
+    function moveTarget() {
+        const maxX = game.clientWidth - target.offsetWidth;
+        const maxY = game.clientHeight - target.offsetHeight;
+
+        target.style.left = Math.random() * maxX + "px";
+        target.style.top = Math.random() * maxY + "px";
+    }
+
+    function startGame() {
+        clearInterval(timer);
+
+        score = 0;
+        time = 30;
+        playing = true;
+
+        document.getElementById("score").textContent = score;
+        document.getElementById("time").textContent = time;
+        document.getElementById("message").textContent = "Catch as many as you can!";
+
+        target.style.display = "block";
+        moveTarget();
+
+        timer = setInterval(() => {
+            time--;
+            document.getElementById("time").textContent = time;
+
+            if (time <= 0) {
+                endGame();
+            }
+        }, 1000);
+    }
+
+    function hitTarget() {
+        if (!playing) return;
+
+        score++;
+        document.getElementById("score").textContent = score;
+
+        moveTarget();
+    }
+
+    function endGame() {
+        clearInterval(timer);
+        playing = false;
+        target.style.display = "none";
+
+        document.getElementById("message").textContent =
+            "🎉 Game Over! Your final score: " + score;
+    }
+</script>
+
+</body>
+</html>
