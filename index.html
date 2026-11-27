@@ -3,155 +3,380 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Catch the Target</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEAD ZONE - Survival</title>
 <style>
-    * {
-        box-sizing: border-box;
-    }
-
-    body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background: linear-gradient(135deg, #141e30, #243b55);
-        color: white;
-        text-align: center;
-    }
-
-    h1 {
-        margin-top: 35px;
-        font-size: 38px;
-    }
-
-    .info {
-        display: flex;
-        justify-content: center;
-        gap: 35px;
-        font-size: 20px;
-        margin: 20px;
-    }
-
-    button {
-        background: #00d4ff;
-        border: none;
-        padding: 12px 25px;
-        border-radius: 10px;
-        font-size: 17px;
-        cursor: pointer;
-        font-weight: bold;
-    }
-
-    button:hover {
-        background: #00aacc;
-    }
-
-    #game {
-        width: 90%;
-        max-width: 650px;
-        height: 400px;
-        margin: 25px auto;
-        background: #ffffff;
-        border-radius: 15px;
-        position: relative;
-        overflow: hidden;
-    }
-
-    #target {
-        width: 50px;
-        height: 50px;
-        background: #ff4757;
-        border-radius: 50%;
-        position: absolute;
-        display: none;
-        cursor: pointer;
-        box-shadow: 0 0 15px #ff4757;
-    }
-
-    #message {
-        font-size: 20px;
-        margin: 15px;
-    }
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090d12;color:white;
+ font-family:Arial,sans-serif;overflow:hidden;
+}
+canvas{display:block;background:#111a1b}
+#hud{
+ position:absolute;top:12px;left:12px;
+ display:flex;gap:12px;flex-wrap:wrap;
+ pointer-events:none;
+}
+.stat{
+ background:#101820e8;padding:10px 15px;
+ border:1px solid #34444c;border-radius:8px;
+ font-weight:bold;
+}
+#healthBar{width:150px;height:10px;background:#522;border-radius:10px;margin-top:6px}
+#healthFill{height:100%;background:#35dc68;width:100%;border-radius:10px}
+#overlay{
+ position:absolute;inset:0;background:#05090bed;
+ display:flex;align-items:center;justify-content:center;
+ text-align:center;padding:20px;
+}
+.panel{
+ max-width:480px;background:#142027;padding:30px;
+ border:1px solid #53636b;border-radius:16px;
+ box-shadow:0 0 50px #000;
+}
+h1{font-size:42px;color:#e64c4c;margin:0 0 8px}
+button{
+ background:#d64242;color:white;border:0;
+ padding:13px 22px;border-radius:7px;
+ font-weight:bold;font-size:16px;cursor:pointer;
+ margin:5px;
+}
+button:hover{background:#ff6464}
+.small{color:#aab7bd;font-size:14px;line-height:1.7}
+#mobile{
+ position:absolute;bottom:15px;left:15px;right:15px;
+ display:none;justify-content:space-between;
+ pointer-events:none;
+}
+#mobile button{pointer-events:auto;opacity:.75}
+@media(pointer:coarse){#mobile{display:flex}}
 </style>
 </head>
-
 <body>
+<canvas id="game"></canvas>
 
-<h1>🎯 Catch the Target!</h1>
-<p>Click the red circle as many times as you can!</p>
-
-<div class="info">
-    <div>Score: <span id="score">0</span></div>
-    <div>Time: <span id="time">30</span>s</div>
+<div id="hud">
+ <div class="stat">❤️ HEALTH <div id="healthBar"><div id="healthFill"></div></div></div>
+ <div class="stat">🔫 AMMO: <span id="ammo">12</span></div>
+ <div class="stat">🪙 COINS: <span id="coins">0</span></div>
+ <div class="stat">☠️ KILLS: <span id="kills">0</span></div>
+ <div class="stat">🌊 WAVE: <span id="wave">1</span></div>
 </div>
 
-<button onclick="startGame()">Start Game</button>
-
-<div id="game">
-    <div id="target" onclick="hitTarget()"></div>
+<div id="mobile">
+ <div>
+ <button id="left">←</button><button id="right">→</button>
+ <button id="up">↑</button><button id="down">↓</button>
+ </div>
+ <button id="fire">FIRE</button>
 </div>
 
-<div id="message">Press Start Game to play!</div>
+<div id="overlay">
+ <div class="panel">
+  <h1>DEAD ZONE</h1>
+  <h2>Survive the apocalypse.</h2>
+  <p class="small">
+   Fight endless zombie waves. Collect coins, reload your weapon,
+   survive boss encounters and become the ultimate survivor.
+  </p>
+  <p class="small">
+   WASD / Arrow keys: Move<br>
+   Mouse: Aim<br>
+   Left click / Space: Shoot<br>
+   R: Reload
+  </p>
+  <button id="start">START SURVIVING</button>
+ </div>
+</div>
 
 <script>
-    let score = 0;
-    let time = 30;
-    let timer;
-    let playing = false;
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
 
-    const target = document.getElementById("target");
-    const game = document.getElementById("game");
+let W,H,last=0,running=false;
+let keys={},mouse={x:0,y:0,down:false};
+let player,zombies=[],bullets=[],particles=[],coins=[];
+let wave=1,kills=0,money=0,ammo=12,maxAmmo=12;
+let reload=false,reloadTime=0,spawnTimer=0;
+let upgradeTimer=0,shake=0,bossSpawned=false;
 
-    function moveTarget() {
-        const maxX = game.clientWidth - target.offsetWidth;
-        const maxY = game.clientHeight - target.offsetHeight;
+function resize(){
+ W=canvas.width=innerWidth;
+ H=canvas.height=innerHeight;
+ if(player){player.x=Math.min(player.x,W);player.y=Math.min(player.y,H)}
+}
+addEventListener("resize",resize);
+resize();
 
-        target.style.left = Math.random() * maxX + "px";
-        target.style.top = Math.random() * maxY + "px";
+function reset(){
+ player={x:W/2,y:H/2,r:15,hp:100,maxHp:100,speed:230};
+ zombies=[];bullets=[];particles=[];coins=[];
+ wave=1;kills=0;money=0;ammo=maxAmmo=12;
+ reload=false;bossSpawned=false;spawnTimer=1;
+}
+
+function updateHUD(){
+ $("healthFill").style.width=(player.hp/player.maxHp*100)+"%";
+ $("ammo").textContent=ammo+(reload?" (RELOADING)":"");
+ $("coins").textContent=money;
+ $("kills").textContent=kills;
+ $("wave").textContent=wave;
+}
+
+function spawnZombie(){
+ let side=Math.floor(Math.random()*4),x,y;
+ if(side===0){x=Math.random()*W;y=-30}
+ if(side===1){x=W+30;y=Math.random()*H}
+ if(side===2){x=Math.random()*W;y=H+30}
+ if(side===3){x=-30;y=Math.random()*H}
+ let boss=wave%5===0&&!bossSpawned;
+ if(boss)bossSpawned=true;
+ let hp=boss?20+wave*2:2+Math.floor(wave/3);
+ zombies.push({
+  x,y,r:boss?31:14+Math.random()*5,
+  hp,maxHp:hp,
+  speed:(boss?48:65+Math.random()*25)+wave*3,
+  damage:boss?20:10,
+  boss
+ });
+}
+
+function shoot(){
+ if(!running||reload||ammo<=0)return;
+ let a=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+ bullets.push({
+  x:player.x+Math.cos(a)*20,
+  y:player.y+Math.sin(a)*20,
+  vx:Math.cos(a)*650,vy:Math.sin(a)*650,
+  life:1.1,damage:1
+ });
+ ammo--;
+ if(ammo===0)reloadWeapon();
+}
+
+function reloadWeapon(){
+ if(reload||ammo===maxAmmo)return;
+ reload=true;reloadTime=1.3;
+}
+
+function burst(x,y,color,n=8){
+ for(let i=0;i<n;i++){
+  let a=Math.random()*Math.PI*2,s=30+Math.random()*180;
+  particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,
+  life:.3+Math.random()*.6,color});
+ }
+}
+
+function update(dt){
+ if(!running)return;
+ let dx=0,dy=0;
+ if(keys.w||keys.ArrowUp)dy--;
+ if(keys.s||keys.ArrowDown)dy++;
+ if(keys.a||keys.ArrowLeft)dx--;
+ if(keys.d||keys.ArrowRight)dx++;
+ let len=Math.hypot(dx,dy)||1;
+ player.x+=dx/len*player.speed*dt;
+ player.y+=dy/len*player.speed*dt;
+ player.x=Math.max(player.r,Math.min(W-player.r,player.x));
+ player.y=Math.max(player.r,Math.min(H-player.r,player.y));
+
+ if(keys[" "]&&ammo>0)shoot();
+ if(mouse.down&&ammo>0)shoot();
+
+ if(reload){
+  reloadTime-=dt;
+  if(reloadTime<=0){ammo=maxAmmo;reload=false}
+ }
+
+ spawnTimer-=dt;
+ if(spawnTimer<=0){
+  spawnZombie();
+  spawnTimer=Math.max(.2,1.2-wave*.065);
+ }
+
+ for(let z of zombies){
+  let a=Math.atan2(player.y-z.y,player.x-z.x);
+  z.x+=Math.cos(a)*z.speed*dt;
+  z.y+=Math.sin(a)*z.speed*dt;
+  if(Math.hypot(player.x-z.x,player.y-z.y)<player.r+z.r){
+   player.hp-=z.damage*dt;
+   shake=5;
+  }
+ }
+
+ for(let b of bullets){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+  for(let z of zombies){
+   if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.r+4){
+    z.hp-=b.damage;
+    b.life=0;
+    burst(b.x,b.y,"#ffbd72",3);
+    if(z.hp<=0){
+     kills++;
+     let reward=z.boss?30:3;
+     money+=reward;
+     coins.push({x:z.x,y:z.y,value:reward});
+     burst(z.x,z.y,"#b8e4a1",12);
     }
+    break;
+   }
+  }
+ }
+ bullets=bullets.filter(b=>b.life>0);
+ zombies=zombies.filter(z=>z.hp>0);
 
-    function startGame() {
-        clearInterval(timer);
+ for(let c of coins){
+  let d=Math.hypot(player.x-c.x,player.y-c.y);
+  if(d<player.r+20){c.collected=true}
+ }
+ coins=coins.filter(c=>!c.collected);
 
-        score = 0;
-        time = 30;
-        playing = true;
+ for(let p of particles){
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.vx*=.96;p.vy*=.96;p.life-=dt;
+ }
+ particles=particles.filter(p=>p.life>0);
 
-        document.getElementById("score").textContent = score;
-        document.getElementById("time").textContent = time;
-        document.getElementById("message").textContent = "Catch as many as you can!";
+ let needed=wave*10;
+ if(kills>=needed){
+  wave++;bossSpawned=false;
+  player.hp=Math.min(player.maxHp,player.hp+20);
+  money+=10;
+  spawnTimer=2;
+ }
+ if(player.hp<=0)endGame();
+ updateHUD();
+}
 
-        target.style.display = "block";
-        moveTarget();
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle="#182421";
+ ctx.fillRect(0,0,W,H);
 
-        timer = setInterval(() => {
-            time--;
-            document.getElementById("time").textContent = time;
+ // Ground grid
+ ctx.strokeStyle="#263630";ctx.lineWidth=1;
+ for(let x=0;x<W;x+=50){
+  ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();
+ }
+ for(let y=0;y<H;y+=50){
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+ }
 
-            if (time <= 0) {
-                endGame();
-            }
-        }, 1000);
-    }
+ // Decorative ground marks
+ ctx.fillStyle="#29352e";
+ for(let i=0;i<35;i++){
+  let x=(i*173)%W,y=(i*271)%H;
+  ctx.fillRect(x,y,3,3);
+ }
 
-    function hitTarget() {
-        if (!playing) return;
+ // Coins
+ for(let c of coins){
+  ctx.fillStyle="#ffcc35";
+  ctx.beginPath();ctx.arc(c.x,c.y,7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#fff1a5";ctx.fillRect(c.x-2,c.y-4,4,8);
+ }
 
-        score++;
-        document.getElementById("score").textContent = score;
+ // Bullets
+ ctx.fillStyle="#ffdf8b";
+ for(let b of bullets){
+  ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);ctx.fill();
+ }
 
-        moveTarget();
-    }
+ // Zombies
+ for(let z of zombies){
+  ctx.fillStyle=z.boss?"#9b243e":"#638d56";
+  ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#e9f0d5";
+  ctx.fillRect(z.x-6,z.y-4,4,4);
+  ctx.fillRect(z.x+3,z.y-4,4,4);
+  ctx.fillStyle="#222";
+  ctx.fillRect(z.x-z.r,z.y-z.r-9,z.r*2,4);
+  ctx.fillStyle="#ff4242";
+  ctx.fillRect(z.x-z.r,z.y-z.r-9,z.r*2*(z.hp/z.maxHp),4);
+  if(z.boss){
+   ctx.fillStyle="white";ctx.font="bold 12px Arial";
+   ctx.textAlign="center";ctx.fillText("BOSS",z.x,z.y-z.r-14);
+  }
+ }
 
-    function endGame() {
-        clearInterval(timer);
-        playing = false;
-        target.style.display = "none";
+ // Player
+ let angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+ ctx.save();ctx.translate(player.x,player.y);ctx.rotate(angle);
+ ctx.fillStyle="#a6c9e8";ctx.fillRect(0,-5,27,10);
+ ctx.restore();
+ ctx.fillStyle="#318de0";
+ ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#d9efff";ctx.lineWidth=2;ctx.stroke();
 
-        document.getElementById("message").textContent =
-            "🎉 Game Over! Your final score: " + score;
-    }
+ // Particles
+ for(let p of particles){
+  ctx.globalAlpha=Math.max(0,p.life);
+  ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);
+ }
+ ctx.globalAlpha=1;
+
+ // Wave announcement
+ if(wave%5===0){
+  ctx.fillStyle="#ff6060";ctx.font="bold 18px Arial";
+  ctx.textAlign="center";ctx.fillText("BOSS WAVE!",W/2,35);
+ }
+}
+
+function loop(t){
+ let dt=Math.min((t-last)/1000,.04);last=t;
+ update(dt);draw();
+ requestAnimationFrame(loop);
+}
+
+function endGame(){
+ running=false;
+ $("overlay").style.display="flex";
+ $("overlay").innerHTML=`
+ <div class="panel">
+ <h1>YOU DIED</h1>
+ <h2>Survival report</h2>
+ <p>You reached wave ${wave}</p>
+ <p>Zombies eliminated: ${kills}</p>
+ <p>Coins collected: ${money}</p>
+ <button onclick="startGame()">TRY AGAIN</button>
+ </div>`;
+}
+
+function startGame(){
+ reset();running=true;
+ $("overlay").style.display="none";
+ last=performance.now();
+}
+
+$("start").onclick=startGame;
+
+addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key===" ")e.preventDefault();
+ if(e.key.toLowerCase()==="r")reloadWeapon();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener("mousemove",e=>{
+ let r=canvas.getBoundingClientRect();
+ mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
+});
+canvas.addEventListener("mousedown",e=>{if(e.button===0)mouse.down=true});
+addEventListener("mouseup",()=>mouse.down=false);
+
+function mobileKey(id,key){
+ let el=$(id);
+ el.addEventListener("touchstart",e=>{e.preventDefault();keys[key]=true});
+ el.addEventListener("touchend",e=>{e.preventDefault();keys[key]=false});
+}
+mobileKey("left","a");mobileKey("right","d");
+mobileKey("up","w");mobileKey("down","s");
+$("fire").addEventListener("touchstart",e=>{e.preventDefault();mouse.down=true});
+$("fire").addEventListener("touchend",()=>mouse.down=false);
+
+mouse.x=W/2+100;mouse.y=H/2;
+reset();
+requestAnimationFrame(loop);
 </script>
-
 </body>
 </html>
